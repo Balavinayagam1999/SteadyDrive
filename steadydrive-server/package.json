@@ -1,0 +1,9 @@
+{
+	"name": "steadydrive-server",
+	"version": "0.0.1",
+	"description": "Web UI for SteadyDrive: live speed, power and load, speed control and start/stop.",
+	"dependencies": {
+		"socket.io": "~2.5",
+		"mime": "~1.6"
+	}
+}

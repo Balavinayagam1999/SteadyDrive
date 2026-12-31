@@ -13,6 +13,7 @@
 #include <gpiod.h>
 #include <poll.h>
 #include <pthread.h>
+#include <sched.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -32,11 +33,16 @@
 #define ENCODER_COUNTS_PER_REV  2803.2f
 
 // If the motor spins the "wrong" way for your setup, flip this to -1.
-#define ENCODER_DIRECTION       1
+#define ENCODER_DIRECTION       1    // 2026-11-30: encoder_phase with healthy A/B: forward power → raw +1032 counts
+                                     // (the earlier -1 was set while A and B were shorted together)
 
 #define ENCODER_SPEED_PERIOD_MS 10       // speed update rate (100 Hz)
 #define ENCODER_FILTER_ALPHA    0.3f     // 0..1, higher = less smoothing
 #define BUF_EVENTS              64
+// SCHED_FIFO priority, highest in the program: at 249 RPM each channel has an
+// edge every ~170 µs, and the kernel only buffers a few ms of them. If this
+// thread is held off longer, edges are lost and the count can go backwards.
+#define ENCODER_THREAD_PRIORITY 80
 
 // ---------------- internal state ----------------
 
@@ -245,6 +251,8 @@ int encoder_init(void)
         close_line(&s_b);
         return -1;
     }
+    struct sched_param sp = { .sched_priority = ENCODER_THREAD_PRIORITY };
+    pthread_setschedparam(s_thread, SCHED_FIFO, &sp);   // best effort: needs root
     s_running = true;
     return 0;
 }

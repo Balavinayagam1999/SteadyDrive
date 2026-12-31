@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SteadyDrive Monitor</title>
+  <link rel="stylesheet" href="stylesheets/style.css">
+</head>
+<body>
+  <main class="viz-root">
+    <header class="top">
+      <div>
+        <h1>SteadyDrive</h1>
+        <p class="sub" id="gains">Waiting for the controller…</p>
+      </div>
+      <div class="top-right">
+        <span class="status" id="status" role="status">
+          <span class="status-icon" aria-hidden="true">●</span>
+          <span class="status-text">Connecting</span>
+        </span>
+        <button type="button" id="runstop" class="primary" disabled>Start motor</button>
+        <button type="button" id="pause" aria-pressed="false">Pause</button>
+      </div>
+    </header>
+
+    <section class="tiles" aria-label="Current values">
+      <div class="tile"><span class="tile-label">Speed</span><span class="tile-value"><span id="v-rpm">–</span> <small>RPM</small></span></div>
+      <div class="tile"><span class="tile-label">Target</span><span class="tile-value"><span id="v-target">–</span> <small>RPM</small></span></div>
+      <div class="tile"><span class="tile-label">Power sent</span><span class="tile-value"><span id="v-power">–</span> <small>%</small></span></div>
+      <div class="tile"><span class="tile-label">Weight feedforward</span><span class="tile-value"><span id="v-ff">–</span> <small>%</small></span></div>
+      <div class="tile"><span class="tile-label">Load cell</span><span class="tile-value"><span id="v-weight">–</span> <small>kg</small></span></div>
+      <div class="tile"><span class="tile-label">Motor current</span><span class="tile-value"><span id="v-amps">–</span> <small>A</small></span></div>
+      <div class="tile"><span class="tile-label">Electrical power</span><span class="tile-value"><span id="v-watts">–</span> <small>W</small></span></div>
+    </section>
+
+    <div class="row-2">
+    <section class="card control" aria-labelledby="control-title">
+      <div class="card-head">
+        <h2 id="control-title">Set motor speed</h2>
+        <span class="control-current">Current target: <b id="c-current">–</b> RPM</span>
+      </div>
+      <form id="speed-form" class="control-row" autocomplete="off">
+        <label class="visually-hidden" for="speed-slider">Target speed slider</label>
+        <input type="range" id="speed-slider" min="0" max="240" step="5" value="150" disabled>
+        <label class="visually-hidden" for="speed-input">Target speed in RPM</label>
+        <span class="speed-input-wrap">
+          <input type="number" id="speed-input" min="0" max="240" step="1" value="150" inputmode="decimal" disabled>
+          <span class="unit">RPM</span>
+        </span>
+        <button type="submit" id="speed-set" class="primary" disabled>Set speed</button>
+      </form>
+      <div class="presets" role="group" aria-label="Preset speeds">
+        <button type="button" data-rpm="0" disabled>0 (coast)</button>
+        <button type="button" data-rpm="60" disabled>60</button>
+        <button type="button" data-rpm="100" disabled>100</button>
+        <button type="button" data-rpm="150" disabled>150</button>
+        <button type="button" data-rpm="200" disabled>200</button>
+      </div>
+      <p class="control-msg" id="control-msg" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="card tank-card" aria-labelledby="tank-title">
+      <div class="card-head">
+        <h2 id="tank-title">Load</h2>
+        <span class="control-current">max <b id="tank-max">–</b> kg</span>
+      </div>
+      <div class="tank-wrap" id="tank" data-state="none">
+        <svg class="tank" viewBox="0 0 120 160" role="img" aria-labelledby="tank-label">
+          <title id="tank-label">Load-cell weight shown as a water level</title>
+          <defs>
+            <clipPath id="tank-clip"><rect x="12" y="12" width="96" height="136" rx="14"/></clipPath>
+          </defs>
+          <rect class="tank-inside" x="12" y="12" width="96" height="136" rx="14"/>
+          <g clip-path="url(#tank-clip)">
+            <g id="tank-water" class="tank-water" transform="translate(0 148)">
+              <path class="wave wave-back"  d="M0 0 Q15 -4 30 0 T60 0 T90 0 T120 0 T150 0 T180 0 T210 0 T240 0 V170 H0 Z"/>
+              <path class="wave wave-front" d="M0 0 Q15 4 30 0 T60 0 T90 0 T120 0 T150 0 T180 0 T210 0 T240 0 V170 H0 Z"/>
+            </g>
+          </g>
+          <g class="tank-ticks" aria-hidden="true">
+            <line x1="12" x2="22" y1="46" y2="46"/><line x1="12" x2="22" y1="80" y2="80"/><line x1="12" x2="22" y1="114" y2="114"/>
+          </g>
+          <rect class="tank-glass" x="12" y="12" width="96" height="136" rx="14"/>
+          <rect class="tank-cap" x="40" y="4" width="40" height="8" rx="3"/>
+        </svg>
+        <div class="tank-readout">
+          <span class="tank-kg"><span id="tank-kg">–</span> <small>kg</small></span>
+          <span class="tank-pct" id="tank-pct">–</span>
+          <span class="tank-note" id="tank-note">Waiting for the load cell…</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card tank-card" aria-labelledby="power-title">
+      <div class="card-head">
+        <h2 id="power-title">Motor power</h2>
+        <span class="control-current">of <b>100</b> %</span>
+      </div>
+      <div class="tank-wrap" id="pgauge" data-state="none">
+        <svg class="tank" viewBox="0 0 120 160" role="img" aria-labelledby="pgauge-label">
+          <title id="pgauge-label">Motor power in use, 0 to 100 percent</title>
+          <defs>
+            <clipPath id="pgauge-clip"><rect x="12" y="12" width="96" height="136" rx="14"/></clipPath>
+          </defs>
+          <rect class="tank-inside" x="12" y="12" width="96" height="136" rx="14"/>
+          <g clip-path="url(#pgauge-clip)">
+            <rect id="pgauge-fill" class="pgauge-fill" x="0" y="0" width="120" height="170"/>
+          </g>
+          <g class="tank-ticks" aria-hidden="true">
+            <line x1="12" x2="22" y1="46" y2="46"/><line x1="12" x2="22" y1="80" y2="80"/><line x1="12" x2="22" y1="114" y2="114"/>
+          </g>
+          <rect class="tank-glass" x="12" y="12" width="96" height="136" rx="14"/>
+          <rect class="tank-cap" x="40" y="4" width="40" height="8" rx="3"/>
+        </svg>
+        <div class="tank-readout">
+          <span class="tank-kg"><span id="pgauge-pct">–</span> <small>%</small></span>
+          <span class="tank-pct" id="pgauge-split">–</span>
+          <span class="tank-note" id="pgauge-note">Waiting for the controller…</span>
+        </div>
+      </div>
+    </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Speed</h2>
+        <ul class="legend" aria-label="Speed chart legend">
+          <li><span class="swatch swatch-line" style="--c: var(--series-1)"></span>Measured RPM</li>
+          <li><span class="swatch swatch-dash"></span>Target</li>
+        </ul>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-rpm" aria-label="Speed in RPM over the last 30 seconds"></canvas></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Motor power</h2>
+        <ul class="legend" aria-label="Power chart legend">
+          <li><span class="swatch swatch-line" style="--c: var(--power-fill)"></span>Power sent</li>
+          <li><span class="swatch swatch-line" style="--c: var(--ff-line)"></span>Weight feedforward</li>
+        </ul>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-power" aria-label="Motor power in percent over the last 30 seconds"></canvas></div>
+      <p class="note">Power sent = weight feedforward (k_ff × pad force on the load cell) + the PID's correction. Feedforward adds power the moment the pad presses, before the speed drops.</p>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Electrical power (INA260)</h2>
+        <span class="control-current">supply <b id="v-volts">–</b> V</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chart-watts" aria-label="Electrical power drawn by the motor in watts over the last 30 seconds"></canvas></div>
+      <p class="note">Measured on the 12 V supply to the motor driver. With the pad pressed, watts rise while the speed stays on target.</p>
+    </section>
+
+    <details class="card table-card">
+      <summary>Recent values (table)</summary>
+      <table>
+        <thead><tr><th>Time</th><th>Target RPM</th><th>RPM</th><th>Power sent %</th><th>Feedforward %</th><th>Weight kg</th><th>Current A</th><th>Power W</th></tr></thead>
+        <tbody id="table-body"></tbody>
+      </table>
+    </details>
+
+    <div class="tooltip" id="tooltip" hidden></div>
+  </main>
+  <script src='/socket.io/socket.io.js' type='text/javascript'></script>
+  <script src='javascripts/steadydrive_ui.js' type='text/javascript'></script>
+</body>
+</html>
